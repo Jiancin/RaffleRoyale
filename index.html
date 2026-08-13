@@ -1,0 +1,1441 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="h-full bg-stone-950 text-stone-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>中世紀幻象魔法世界 3D 傭兵決鬥場 抽獎系統</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js 3D Engine -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Fonts & Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Noto+Serif+TC:wght@600;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        body { font-family: 'Noto Serif TC', serif; touch-action: manipulation; }
+        .font-cinzel { font-family: 'Cinzel', serif; }
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: #0c0a09; }
+        ::-webkit-scrollbar-thumb { background: #44403c; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #b45309; }
+        
+        #webgl-container {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            overflow: hidden;
+        }
+        #webgl-container canvas { 
+            display: block; 
+            width: 100% !important; 
+            height: 100% !important; 
+            outline: none; 
+        }
+
+        .dropzone-active {
+            border-color: #f59e0b !important;
+            background-color: rgba(180, 83, 9, 0.25) !important;
+        }
+
+        .tab-btn.active {
+            background-color: #b45309;
+            color: #fef3c7;
+            border-color: #f59e0b;
+            box-shadow: 0 4px 12px rgba(180, 83, 9, 0.4);
+        }
+
+        .drawer-slide {
+            transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        
+        @media (max-width: 1023px) {
+            .drawer-closed {
+                transform: translateY(102%) !important;
+            }
+            .drawer-open {
+                transform: translateY(0) !important;
+            }
+        }
+    </style>
+</head>
+<body class="h-full w-full overflow-hidden bg-stone-950 text-stone-200 select-none flex flex-col lg:flex-row relative">
+
+<header class="lg:hidden fixed top-0 left-0 right-0 z-30 bg-stone-950/85 border-b border-amber-900/40 backdrop-blur-md px-3.5 py-2.5 flex justify-between items-center shadow-xl">
+    <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-lg bg-amber-950/80 border border-amber-500/60 flex items-center justify-center text-amber-400 text-sm">
+            <i class="fa-solid fa-shield-halved animate-pulse"></i>
+        </div>
+        <div>
+            <h1 class="text-xs sm:text-sm font-bold font-cinzel text-amber-400 leading-tight">傭兵決鬥場</h1>
+            <p class="text-[9px] sm:text-[10px] text-stone-400">3D 生存抽獎系統</p>
+        </div>
+    </div>
+    
+    <div class="flex items-center gap-2">
+        <button onclick="toggleMobileDrawer()" class="px-3 py-1.5 bg-amber-900/80 hover:bg-amber-800 text-amber-200 text-xs rounded-xl border border-amber-600/80 flex items-center gap-1.5 shadow-md active:scale-95 transition font-bold">
+            <i class="fa-solid fa-sliders text-amber-400"></i>
+            <span id="mobileDrawerBtnText">設定 / 名單</span>
+        </button>
+    </div>
+</header>
+
+<aside id="sidebarDrawer" class="drawer-slide drawer-closed lg:transform-none fixed lg:relative inset-x-0 bottom-0 top-14 lg:top-0 z-40 lg:z-20 w-full lg:w-[380px] xl:w-[430px] h-[calc(100vh-3.5rem)] lg:h-full bg-stone-900/95 border-t lg:border-t-0 lg:border-r border-amber-900/50 flex flex-col shadow-2xl backdrop-blur-xl shrink-0 rounded-t-2xl lg:rounded-none transition-all duration-300">
+    
+    <div class="lg:hidden w-12 h-1.5 bg-stone-700 rounded-full mx-auto my-2 shrink-0 cursor-pointer" onclick="toggleMobileDrawer()"></div>
+
+    <div class="hidden lg:flex p-3.5 border-b border-amber-900/40 shrink-0 bg-stone-950/60 justify-between items-center">
+        <div>
+            <h1 class="text-base font-bold font-cinzel text-amber-400 flex items-center gap-2">
+                <i class="fa-solid fa-shield-halved text-amber-500 animate-pulse"></i> 傭兵決鬥場 抽獎系統
+            </h1>
+            <p class="text-[11px] text-stone-400 mt-0.5">隨機分配職業與陣位．絕地求生者即為中獎者！</p>
+        </div>
+    </div>
+
+    <div class="px-3 pt-1 lg:pt-3 bg-stone-950/40 border-b border-stone-800 shrink-0">
+        <div class="grid grid-cols-3 gap-1 bg-stone-950 p-1 rounded-xl border border-stone-800">
+            <button id="tabBtnInput" onclick="switchTab('input')" class="tab-btn active py-2 text-xs rounded-lg transition font-bold flex items-center justify-center gap-1.5 border border-transparent">
+                <i class="fa-solid fa-pen-to-square"></i> 快速輸入
+            </button>
+            <button id="tabBtnRoster" onclick="switchTab('roster')" class="tab-btn py-2 text-xs text-stone-400 rounded-lg transition font-bold flex items-center justify-center gap-1.5 border border-transparent">
+                <i class="fa-solid fa-users-line"></i> 參賽陣容 <span id="rosterBadge" class="bg-amber-950 text-amber-400 border border-amber-800/80 px-1.5 py-0.2 text-[10px] rounded-full">0</span>
+            </button>
+            <button id="tabBtnSettings" onclick="switchTab('settings')" class="tab-btn py-2 text-xs text-stone-400 rounded-lg transition font-bold flex items-center justify-center gap-1.5 border border-transparent">
+                <i class="fa-solid fa-sliders"></i> 戰場設定
+            </button>
+        </div>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 sm:space-y-4">
+        
+        <!-- Tab: Input -->
+        <div id="tabContentInput" class="space-y-3.5">
+            <div class="flex flex-col gap-1.5">
+                <label class="text-xs font-bold text-amber-400 flex items-center justify-between">
+                    <span><i class="fa-solid fa-user-plus text-amber-500"></i> 單筆即時新增</span>
+                    <span class="text-[10px] text-stone-400 font-normal">按下 Enter 即可加入</span>
+                </label>
+                <div class="flex gap-2">
+                    <input id="singleNameInput" type="text" onkeydown="if(event.key==='Enter')addSingleName()" placeholder="輸入勇者名字..." class="flex-1 bg-stone-950 border border-stone-800 rounded-xl px-3 py-2 text-xs text-stone-200 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500 transition">
+                    <button onclick="addSingleName()" class="px-4 py-2 bg-amber-600 hover:bg-amber-500 active:bg-amber-700 text-stone-950 font-bold text-xs rounded-xl shadow-md transition flex items-center gap-1 shrink-0">
+                        <i class="fa-solid fa-plus"></i> 新增
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+                <div class="flex justify-between items-center text-xs">
+                    <label for="namesInput" class="font-bold text-stone-300 flex items-center gap-1">
+                        <i class="fa-solid fa-list-ol text-amber-500"></i> 批次名單編輯
+                    </label>
+                    <span id="participantCountTag" class="text-[10px] text-amber-400 font-mono">0 位成員</span>
+                </div>
+                <textarea id="namesInput" oninput="updateParticipantPreview()" rows="3" placeholder="在此貼上名單（一行一個名字，或用逗號/空白分隔）..." class="w-full bg-stone-950 border border-stone-800 rounded-xl p-2.5 text-xs text-stone-200 focus:border-amber-600 focus:outline-none focus:ring-1 focus:ring-amber-600 transition resize-none font-sans leading-relaxed sm:rows-4"></textarea>
+            </div>
+
+            <div id="dropzone" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleFileDrop(event)" onclick="importFromFile()" class="border-2 border-dashed border-stone-800 hover:border-amber-600/80 bg-stone-950/60 rounded-xl p-3 text-center cursor-pointer transition flex flex-col items-center justify-center gap-1 group">
+                <i class="fa-solid fa-cloud-arrow-up text-amber-500 text-xl group-hover:scale-110 transition"></i>
+                <div class="text-xs font-bold text-stone-300">拖曳 TXT / CSV 檔案至此，或點擊上傳</div>
+                <div class="text-[10px] text-stone-400">自動讀取文字內容並轉換為勇者名單</div>
+            </div>
+            <input type="file" id="fileInput" accept=".txt,.csv" onchange="handleFileImport(event)" class="hidden">
+
+            <div class="space-y-1.5 pt-1">
+                <div class="text-xs font-bold text-stone-400 flex items-center gap-1">
+                    <i class="fa-solid fa-wand-magic-sparkles text-amber-500"></i> 一鍵載入預設名單
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-2 gap-2">
+                    <button onclick="loadPreset('legend12')" class="p-2 bg-stone-950 hover:bg-amber-950/60 border border-stone-800 hover:border-amber-600/60 rounded-xl text-left transition group flex items-center gap-2">
+                        <span class="text-lg">⚔️</span>
+                        <div>
+                            <div class="text-xs font-bold text-stone-200 group-hover:text-amber-300">12 傳奇英雄</div>
+                            <div class="text-[10px] text-stone-400">亞瑟王、甘道夫等</div>
+                        </div>
+                    </button>
+                    <button onclick="loadPreset('threeKingdoms')" class="p-2 bg-stone-950 hover:bg-amber-950/60 border border-stone-800 hover:border-amber-600/60 rounded-xl text-left transition group flex items-center gap-2">
+                        <span class="text-lg">🐉</span>
+                        <div>
+                            <div class="text-xs font-bold text-stone-200 group-hover:text-amber-300">三國無雙 10 人</div>
+                            <div class="text-[10px] text-stone-400">關羽、呂布等</div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <div class="border-t border-stone-800 pt-2.5 space-y-2">
+                <div class="text-xs font-bold text-stone-400">名單快速整理</div>
+                <div class="grid grid-cols-4 gap-1.5">
+                    <button onclick="removeDuplicates()" class="py-2 px-1 bg-stone-950 hover:bg-stone-800 border border-stone-800 text-stone-300 text-[11px] rounded-xl transition flex flex-col items-center justify-center gap-1 active:scale-95">
+                        <i class="fa-solid fa-filter text-amber-500"></i> 去重
+                    </button>
+                    <button onclick="shuffleList()" class="py-2 px-1 bg-stone-950 hover:bg-stone-800 border border-stone-800 text-stone-300 text-[11px] rounded-xl transition flex flex-col items-center justify-center gap-1 active:scale-95">
+                        <i class="fa-solid fa-shuffle text-blue-400"></i> 洗牌
+                    </button>
+                    <button onclick="sortListAZ()" class="py-2 px-1 bg-stone-950 hover:bg-stone-800 border border-stone-800 text-stone-300 text-[11px] rounded-xl transition flex flex-col items-center justify-center gap-1 active:scale-95">
+                        <i class="fa-solid fa-arrow-down-a-z text-emerald-400"></i> 排序
+                    </button>
+                    <button onclick="clearList()" class="py-2 px-1 bg-stone-950 hover:bg-red-950/60 border border-stone-800 hover:border-red-800 text-red-400 text-[11px] rounded-xl transition flex flex-col items-center justify-center gap-1 active:scale-95">
+                        <i class="fa-solid fa-trash-can"></i> 清空
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: Roster -->
+        <div id="tabContentRoster" class="hidden space-y-3">
+            <div class="flex gap-2">
+                <div class="relative flex-1">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-stone-500 text-xs"></i>
+                    <input id="rosterSearchInput" type="text" oninput="renderRosterCards()" placeholder="搜尋勇者或職業..." class="w-full bg-stone-950 border border-stone-800 rounded-xl pl-8 pr-3 py-2 text-xs text-stone-200 focus:border-amber-500 focus:outline-none">
+                </div>
+                <button onclick="randomizeAllClasses()" class="px-3 py-2 bg-stone-800 hover:bg-amber-950 border border-stone-700 text-amber-300 text-xs rounded-xl transition shrink-0 flex items-center gap-1.5" title="隨機重新分配全員職業">
+                    <i class="fa-solid fa-dice text-amber-500"></i> 洗職業
+                </button>
+            </div>
+
+            <div class="flex items-center justify-between bg-stone-950/80 px-3 py-2 rounded-xl border border-stone-800 text-xs">
+                <span class="text-stone-400">總參賽人數: <b id="rosterTotalCount" class="text-amber-400 font-mono">0</b> 人</span>
+                <span id="rosterStatusBadge" class="px-2 py-0.5 rounded text-[10px] bg-emerald-950 text-emerald-400 border border-emerald-800/60">可開始決鬥</span>
+            </div>
+
+            <div id="rosterCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2 max-h-[320px] sm:max-h-[420px] lg:max-h-[380px] overflow-y-auto pr-1">
+                <!-- Roster cards injected via JS -->
+            </div>
+        </div>
+
+        <!-- Tab: Settings -->
+        <div id="tabContentSettings" class="hidden space-y-4">
+            <div class="bg-stone-950 p-3.5 rounded-xl border border-stone-800 space-y-2.5">
+                <label class="text-xs font-bold text-stone-300 flex items-center justify-between">
+                    <span><i class="fa-solid fa-gauge-high text-amber-500"></i> 決鬥節奏速度</span>
+                    <b id="speedLabel" class="text-amber-400 font-mono">1.0x</b>
+                </label>
+                <div class="grid grid-cols-4 gap-1.5">
+                    <button onclick="setSpeed(1, '1.0x', this)" class="speed-btn active bg-amber-900/80 border border-amber-500 text-amber-200 py-2 text-xs rounded-xl font-bold transition">1.0x</button>
+                    <button onclick="setSpeed(2, '2.0x', this)" class="speed-btn bg-stone-800 border border-stone-700 text-stone-300 py-2 text-xs rounded-xl font-bold transition">2.0x</button>
+                    <button onclick="setSpeed(4, '4.0x', this)" class="speed-btn bg-stone-800 border border-stone-700 text-stone-300 py-2 text-xs rounded-xl font-bold transition">4.0x</button>
+                    <button onclick="setSpeed(8, '8.0x', this)" class="speed-btn bg-stone-800 border border-stone-700 text-stone-300 py-2 text-xs rounded-xl font-bold transition">8.0x</button>
+                </div>
+            </div>
+
+            <div class="bg-stone-950 p-3.5 rounded-xl border border-stone-800 space-y-3">
+                <div class="flex items-center justify-between">
+                    <label class="text-xs font-bold text-stone-300 flex items-center gap-1.5">
+                        <i id="soundIcon" class="fa-solid fa-volume-high text-amber-500"></i> 戰鬥合成音效
+                    </label>
+                    <button onclick="toggleSound()" class="px-3 py-1.5 rounded-xl text-xs bg-stone-800 hover:bg-stone-700 border border-stone-700 transition">
+                        <span id="soundStatusText" class="text-amber-400">音效開啟</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-stone-950 p-3.5 rounded-xl border border-stone-800 space-y-2.5">
+                <div class="text-xs font-bold text-stone-300 flex items-center gap-1.5">
+                    <i class="fa-solid fa-camera text-amber-500"></i> 鏡頭運鏡模式
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="camOrbitBtn" onclick="toggleCameraOrbit()" class="py-2 bg-amber-950/80 border border-amber-600 text-amber-200 text-xs rounded-xl transition font-bold">
+                        🎥 環繞運鏡: 開啟
+                    </button>
+                    <button onclick="resetCameraView()" class="py-2 bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-300 text-xs rounded-xl transition">
+                        🎯 重置俯瞰視角
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="p-3.5 border-t border-amber-900/50 bg-stone-950/95 flex flex-col gap-2 shrink-0">
+        <button onclick="startArenaBattle()" class="w-full py-3 bg-gradient-to-r from-amber-600 via-amber-500 to-amber-600 hover:from-amber-500 hover:to-amber-400 text-stone-950 font-black rounded-xl shadow-xl shadow-amber-950/60 border border-amber-300/60 transition transform hover:-translate-y-0.5 active:translate-y-0 text-sm tracking-wider flex items-center justify-center gap-2 group">
+            <i class="fa-solid fa-crosshairs text-base group-hover:rotate-90 transition-transform duration-300"></i> 隨機降臨．開啟決鬥
+        </button>
+        <div class="flex gap-2">
+            <button onclick="resetApp()" class="flex-1 py-2 bg-stone-800 hover:bg-stone-700 text-stone-300 rounded-xl text-xs transition border border-stone-700 flex items-center justify-center gap-1">
+                <i class="fa-solid fa-rotate-right"></i> 重置戰場
+            </button>
+            <button onclick="openRulesModal()" class="px-3 py-2 bg-stone-800 hover:bg-stone-700 text-amber-400 rounded-xl text-xs transition border border-stone-700" title="檢視 12 大職業技能">
+                <i class="fa-solid fa-book-skull"></i> 職業圖鑑
+            </button>
+        </div>
+    </div>
+</aside>
+
+<main class="flex-1 relative w-full h-full bg-stone-950 flex flex-col overflow-hidden pt-12 lg:pt-0">
+    <div id="webgl-container"></div>
+
+    <div id="canvasIdleOverlay" class="absolute inset-0 bg-stone-950/50 backdrop-blur-[2px] flex flex-col items-center justify-center gap-3 z-10 transition-opacity duration-500 p-4 text-center pointer-events-none">
+        <div class="w-14 h-14 rounded-2xl bg-amber-950/90 border-2 border-amber-500/80 flex items-center justify-center text-amber-400 text-2xl shadow-2xl animate-bounce">
+            <i class="fa-solid fa-dungeon"></i>
+        </div>
+        <h2 class="text-xl sm:text-2xl font-bold font-cinzel text-amber-300 tracking-wide drop-shadow pointer-events-auto">中世紀幻象魔法世界 3D 決鬥場</h2>
+        <p class="text-xs sm:text-sm text-stone-300 max-w-md leading-relaxed drop-shadow pointer-events-auto bg-stone-950/85 p-3.5 rounded-2xl border border-amber-900/40 shadow-xl">
+            點擊右上角<b>「設定 / 名單」</b>，或直接按下<b>「隨機降臨．開啟決鬥」</b><br>開啟 3D 沉浸式大亂鬥，生存至最後者即為中獎勝者！
+        </p>
+    </div>
+
+    <!-- Battle Top HUD -->
+    <div class="absolute top-14 lg:top-3 left-3 right-3 flex justify-between items-center pointer-events-none z-10">
+        <div class="bg-stone-900/90 border border-amber-900/50 rounded-xl px-3.5 py-2 backdrop-blur text-xs flex items-center gap-2.5 sm:gap-4 shadow-lg pointer-events-auto">
+            <span class="text-amber-400 font-bold flex items-center gap-1.5">
+                <i class="fa-solid fa-shield-halved"></i> <span class="hidden sm:inline">狀態:</span> <span id="arenaStatusText" class="text-stone-200 font-normal">等待召喚...</span>
+            </span>
+            <span class="text-stone-700">|</span>
+            <span class="text-emerald-400">存活: <b id="aliveCount" class="font-mono text-sm">0</b></span>
+            <span class="text-stone-700">|</span>
+            <span class="text-red-400">陣亡: <b id="deadCount" class="font-mono text-sm">0</b></span>
+        </div>
+
+        <button onclick="startArenaBattle()" class="lg:hidden pointer-events-auto px-3.5 py-2 bg-gradient-to-r from-amber-600 to-amber-500 text-stone-950 font-black text-xs rounded-xl shadow-lg border border-amber-300/80 active:scale-95 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-play"></i> 開啟決鬥
+        </button>
+    </div>
+
+    <!-- Battle Log HUD -->
+    <div class="absolute bottom-3 left-3 max-w-[280px] sm:max-w-md w-full max-h-32 sm:max-h-48 bg-stone-950/90 border border-stone-800 rounded-xl p-3 backdrop-blur pointer-events-auto z-10 flex flex-col gap-1 text-xs shadow-2xl">
+        <div class="text-[11px] font-bold text-amber-500 border-b border-stone-800 pb-1 flex items-center justify-between">
+            <span><i class="fa-solid fa-scroll"></i> 實況戰報</span>
+            <span class="text-[10px] text-stone-500">最新在上</span>
+        </div>
+        <div id="battleLog" class="flex-1 overflow-y-auto space-y-1 font-sans text-[11px]">
+            <div class="text-stone-600 italic">戰鬥紀錄將於亂鬥開啟後實時播報...</div>
+        </div>
+    </div>
+</main>
+
+<!-- Winner Announcement Modal -->
+<div id="winnerModal" class="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 z-50 opacity-0 pointer-events-none transition-all duration-500">
+    <div class="bg-stone-900 border-2 border-amber-500/80 rounded-2xl p-6 max-w-sm w-full text-center shadow-2xl shadow-amber-500/20 transform scale-90 transition-transform duration-500 flex flex-col items-center gap-4">
+        <div class="w-16 h-16 rounded-full bg-amber-500/20 border border-amber-400 flex items-center justify-center text-amber-400 text-3xl animate-pulse">
+            <i class="fa-solid fa-crown"></i>
+        </div>
+        <div>
+            <span class="text-xs uppercase tracking-widest text-amber-400 font-cinzel">決鬥場最終勝者</span>
+            <h2 id="winnerName" class="text-3xl font-black text-amber-200 mt-1">--</h2>
+            <p id="winnerClassTitle" class="text-sm text-stone-400 mt-1">--</p>
+        </div>
+        <div class="w-full bg-stone-950/80 border border-stone-800 rounded-xl p-3 grid grid-cols-3 gap-2 text-xs">
+            <div>
+                <span class="text-stone-500 block text-[10px]">擊殺數</span>
+                <b id="winnerKills" class="text-amber-400 text-sm font-mono">0</b>
+            </div>
+            <div>
+                <span class="text-stone-500 block text-[10px]">剩餘血量</span>
+                <b id="winnerHP" class="text-emerald-400 text-sm font-mono">100%</b>
+            </div>
+            <div>
+                <span class="text-stone-500 block text-[10px]">費時</span>
+                <b id="winnerTime" class="text-stone-300 text-sm font-mono">0s</b>
+            </div>
+        </div>
+        <button onclick="closeWinnerModal()" class="w-full py-2.5 bg-amber-600 hover:bg-amber-500 text-stone-950 font-bold rounded-xl transition text-sm shadow-lg">
+            確認並收下獎項
+        </button>
+    </div>
+</div>
+
+<!-- Class Codex Modal -->
+<div id="codexModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50 opacity-0 pointer-events-none transition-all duration-300">
+    <div class="bg-stone-900 border border-amber-900/60 rounded-2xl p-5 max-w-xl w-full max-h-[80vh] flex flex-col gap-3 shadow-2xl">
+        <div class="flex justify-between items-center border-b border-stone-800 pb-2">
+            <h3 class="text-base font-bold text-amber-400 flex items-center gap-2">
+                <i class="fa-solid fa-book-bookmark"></i> 12 傳奇傭兵職業圖鑑 (含閃避機率)
+            </h3>
+            <button onclick="closeCodexModal()" class="text-stone-500 hover:text-stone-200 text-lg p-1"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div id="codexList" class="flex-1 overflow-y-auto space-y-2 pr-1"></div>
+    </div>
+</div>
+
+<script>
+    // 12 Original Mercenary Classes. Added 'role' for AI targeting logic.
+    const MERCENARY_CLASSES = [
+        {
+            id: 'royal_knight', name: '皇家騎士', icon: '⚔️', colorHex: 0xfcb316, hp: 850, speed: 2.4, range: 3.375, attack: 40, dodgeRate: 0.10, role: 'melee',
+            skills: [
+                { id: 'rk_1', name: '劍斬', range: 2.25, cd: 30, dmg: 35, vfx: 'slash' },
+                { id: 'rk_2', name: '盾牌衝鋒', range: 3.93, cd: 60, dmg: 50, vfx: 'dash' },
+                { id: 'rk_3', name: '十字斬', range: 2.81, cd: 90, dmg: 70, vfx: 'cross' },
+                { id: 'rk_4', name: '王者審判', range: 5.62, cd: 160, dmg: 110, vfx: 'sky_strike' }
+            ]
+        },
+        {
+            id: 'flame_mage', name: '烈焰法師', icon: '🔥', colorHex: 0xef4444, hp: 480, speed: 1.8, range: 6.75, attack: 65, dodgeRate: 0.12, role: 'ranged',
+            skills: [
+                { id: 'fm_1', name: '火球術', range: 6.75, cd: 30, dmg: 40, vfx: 'projectile' },
+                { id: 'fm_2', name: '火焰噴射', range: 3.65, cd: 55, dmg: 55, vfx: 'cone' },
+                { id: 'fm_3', name: '流星火雨', range: 6.18, cd: 95, dmg: 80, vfx: 'sky_strike' },
+                { id: 'fm_4', name: '鳳凰降臨', range: 5.62, cd: 165, dmg: 125, vfx: 'explosion' }
+            ]
+        },
+        {
+            id: 'frost_wizard', name: '冰霜巫師', icon: '❄️', colorHex: 0x38bdf8, hp: 500, speed: 1.8, range: 6.46, attack: 50, dodgeRate: 0.12, role: 'ranged',
+            skills: [
+                { id: 'fw_1', name: '冰錐', range: 6.18, cd: 30, dmg: 35, vfx: 'projectile' },
+                { id: 'fw_2', name: '冰環爆裂', range: 3.37, cd: 50, dmg: 50, vfx: 'explosion' },
+                { id: 'fw_3', name: '暴風雪', range: 5.62, cd: 90, dmg: 75, vfx: 'sky_strike' },
+                { id: 'fw_4', name: '極寒領域', range: 6.18, cd: 150, dmg: 115, vfx: 'explosion' }
+            ]
+        },
+        {
+            id: 'thunder_warlock', name: '雷霆術士', icon: '⚡', colorHex: 0xa855f7, hp: 490, speed: 1.9, range: 6.18, attack: 60, dodgeRate: 0.12, role: 'ranged',
+            skills: [
+                { id: 'tw_1', name: '閃電箭', range: 6.18, cd: 25, dmg: 38, vfx: 'projectile' },
+                { id: 'tw_2', name: '雷鏈', range: 5.06, cd: 50, dmg: 55, vfx: 'chain' },
+                { id: 'tw_3', name: '雷暴雲', range: 5.9, cd: 95, dmg: 80, vfx: 'sky_strike' },
+                { id: 'tw_4', name: '天罰神雷', range: 6.75, cd: 160, dmg: 120, vfx: 'sky_strike' }
+            ]
+        },
+        {
+            id: 'shadow_assassin', name: '暗影刺客', icon: '🥷', colorHex: 0x94a3b8, hp: 520, speed: 4.0, range: 2.0, attack: 55, dodgeRate: 0.35, role: 'assassin',
+            skills: [
+                { id: 'sa_1', name: '背刺', range: 2.25, cd: 20, dmg: 45, vfx: 'slash' },
+                { id: 'sa_2', name: '幻影連擊', range: 2.25, cd: 45, dmg: 65, vfx: 'dash' },
+                { id: 'sa_3', name: '影刃投射', range: 4.78, cd: 75, dmg: 60, vfx: 'projectile' },
+                { id: 'sa_4', name: '死亡之舞', range: 3.93, cd: 130, dmg: 130, vfx: 'cross' }
+            ]
+        },
+        {
+            id: 'light_priest', name: '聖光祭司', icon: '✨', colorHex: 0xfef08a, hp: 680, speed: 2.0, range: 5.62, attack: 45, dodgeRate: 0.10, role: 'ranged',
+            skills: [
+                { id: 'lp_1', name: '光矛', range: 5.62, cd: 30, dmg: 35, vfx: 'projectile' },
+                { id: 'lp_2', name: '聖光爆發', range: 3.37, cd: 60, dmg: 50, vfx: 'explosion' },
+                { id: 'lp_3', name: '天使守護', range: 4.5, cd: 85, dmg: 65, vfx: 'buff' },
+                { id: 'lp_4', name: '神罰降世', range: 5.9, cd: 140, dmg: 110, vfx: 'sky_strike' }
+            ]
+        },
+        {
+            id: 'druid', name: '德魯伊', icon: '🌿', colorHex: 0x22c55e, hp: 650, speed: 2.1, range: 5.34, attack: 50, dodgeRate: 0.15, role: 'ranged',
+            skills: [
+                { id: 'dr_1', name: '藤蔓纏繞', range: 4.78, cd: 30, dmg: 32, vfx: 'cone' },
+                { id: 'dr_2', name: '樹根突刺', range: 3.93, cd: 55, dmg: 50, vfx: 'explosion' },
+                { id: 'dr_3', name: '自然風暴', range: 5.34, cd: 85, dmg: 70, vfx: 'explosion' },
+                { id: 'dr_4', name: '世界樹之怒', range: 5.62, cd: 140, dmg: 115, vfx: 'buff' }
+            ]
+        },
+        {
+            id: 'demon_warlock', name: '惡魔術士', icon: '👿', colorHex: 0xf43f5e, hp: 540, speed: 1.9, range: 5.9, attack: 55, dodgeRate: 0.15, role: 'ranged',
+            skills: [
+                { id: 'dw_1', name: '暗影球', range: 5.9, cd: 30, dmg: 38, vfx: 'projectile' },
+                { id: 'dw_2', name: '惡魔之爪', range: 3.09, cd: 55, dmg: 58, vfx: 'slash' },
+                { id: 'dw_3', name: '地獄火', range: 5.06, cd: 85, dmg: 78, vfx: 'explosion' },
+                { id: 'dw_4', name: '魔神降臨', range: 5.62, cd: 150, dmg: 120, vfx: 'buff' }
+            ]
+        },
+        {
+            id: 'ranger', name: '狩獵遊俠', icon: '🏹', colorHex: 0x10b981, hp: 510, speed: 3.0, range: 7.87, attack: 35, dodgeRate: 0.25, role: 'ranged',
+            skills: [
+                { id: 'rg_1', name: '穿透箭', range: 7.87, cd: 25, dmg: 32, vfx: 'projectile' },
+                { id: 'rg_2', name: '三重箭', range: 6.75, cd: 50, dmg: 50, vfx: 'cone' },
+                { id: 'rg_3', name: '爆裂箭', range: 7.31, cd: 80, dmg: 70, vfx: 'explosion' },
+                { id: 'rg_4', name: '星落箭雨', range: 7.31, cd: 135, dmg: 110, vfx: 'sky_strike' }
+            ]
+        },
+        {
+            id: 'berserker', name: '狂戰士', icon: '🪓', colorHex: 0xf97316, hp: 820, speed: 3.2, range: 2.25, attack: 50, dodgeRate: 0.08, role: 'melee',
+            skills: [
+                { id: 'bs_1', name: '重劈', range: 2.25, cd: 25, dmg: 42, vfx: 'slash' },
+                { id: 'bs_2', name: '旋風斬', range: 2.81, cd: 50, dmg: 60, vfx: 'explosion' },
+                { id: 'bs_3', name: '血怒衝鋒', range: 4.21, cd: 75, dmg: 70, vfx: 'dash' },
+                { id: 'bs_4', name: '戰神降怒', range: 3.65, cd: 135, dmg: 125, vfx: 'buff' }
+            ]
+        },
+        {
+            id: 'necromancer', name: '死靈法師', icon: '💀', colorHex: 0x14b8a6, hp: 530, speed: 1.8, range: 6.46, attack: 50, dodgeRate: 0.10, role: 'ranged',
+            skills: [
+                { id: 'nc_1', name: '骷髏飛彈', range: 6.46, cd: 30, dmg: 35, vfx: 'projectile' },
+                { id: 'nc_2', name: '靈魂抽取', range: 4.78, cd: 55, dmg: 52, vfx: 'chain' },
+                { id: 'nc_3', name: '骸骨召喚', range: 3.93, cd: 80, dmg: 72, vfx: 'buff' },
+                { id: 'nc_4', name: '死亡國度', range: 5.9, cd: 145, dmg: 118, vfx: 'explosion' }
+            ]
+        },
+        {
+            id: 'dragon_knight', name: '龍騎士', icon: '🐉', colorHex: 0xfb7185, hp: 800, speed: 2.6, range: 3.37, attack: 52, dodgeRate: 0.12, role: 'melee',
+            skills: [
+                { id: 'dk_1', name: '龍槍突刺', range: 3.37, cd: 25, dmg: 40, vfx: 'projectile' },
+                { id: 'dk_2', name: '爆炎橫掃', range: 3.09, cd: 50, dmg: 58, vfx: 'slash' },
+                { id: 'dk_3', name: '飛龍俯衝', range: 4.78, cd: 80, dmg: 75, vfx: 'dash' },
+                { id: 'dk_4', name: '古龍覺醒', range: 4.5, cd: 140, dmg: 120, vfx: 'buff' }
+            ]
+        }
+    ];
+
+    const PRESETS = {
+        legend12: ['亞瑟王', '甘道夫', '艾爾莎', '托爾', '薩斯', '伊莉莎', '瑪法里奧', '古爾丹', '希爾瓦娜斯', '羅格', '維克多', '達格尼'],
+        threeKingdoms: ['關羽', '張飛', '趙雲', '馬超', '黃忠', '呂布', '曹操', '劉備', '孫權', '周瑜'],
+        marvel: ['鋼鐵人', '美國隊長', '雷神索爾', '綠巨人浩克', '黑寡婦', '鷹眼', '奇異博士', '蜘蛛人'],
+        sample: ['玩家 A', '玩家 B', '玩家 C', '玩家 D', '玩家 E', '玩家 F']
+    };
+
+    let participantClasses = {};
+    let isMobileDrawerOpen = false;
+
+    function toggleMobileDrawer(forceState) {
+        const drawer = document.getElementById('sidebarDrawer');
+        const btnText = document.getElementById('mobileDrawerBtnText');
+        if (!drawer) return;
+
+        if (typeof forceState === 'boolean') {
+            isMobileDrawerOpen = forceState;
+        } else {
+            isMobileDrawerOpen = !isMobileDrawerOpen;
+        }
+
+        if (isMobileDrawerOpen) {
+            drawer.classList.remove('drawer-closed');
+            drawer.classList.add('drawer-open');
+            if (btnText) btnText.innerText = '收合面板';
+        } else {
+            drawer.classList.remove('drawer-open');
+            drawer.classList.add('drawer-closed');
+            if (btnText) btnText.innerText = '設定 / 名單';
+        }
+    }
+
+    function switchTab(tab) {
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.classList.remove('active');
+            btn.classList.add('text-stone-400');
+        });
+        document.getElementById('tabContentInput').classList.add('hidden');
+        document.getElementById('tabContentRoster').classList.add('hidden');
+        document.getElementById('tabContentSettings').classList.add('hidden');
+
+        if (tab === 'input') {
+            document.getElementById('tabBtnInput').classList.add('active');
+            document.getElementById('tabContentInput').classList.remove('hidden');
+        } else if (tab === 'roster') {
+            document.getElementById('tabBtnRoster').classList.add('active');
+            document.getElementById('tabContentRoster').classList.remove('hidden');
+            renderRosterCards();
+        } else if (tab === 'settings') {
+            document.getElementById('tabBtnSettings').classList.add('active');
+            document.getElementById('tabContentSettings').classList.remove('hidden');
+        }
+    }
+
+    function parseNames() { 
+        const input = document.getElementById('namesInput');
+        return input ? input.value.split(/[\n,，;\s]+/).map(n=>n.trim()).filter(n=>n.length>0) : []; 
+    }
+
+    function updateParticipantPreview() {
+        const names = parseNames();
+        const countTag = document.getElementById('participantCountTag');
+        const badge = document.getElementById('rosterBadge');
+        if (countTag) countTag.innerText = `${names.length} 位成員`;
+        if (badge) badge.innerText = names.length;
+
+        const currentSet = new Set(names);
+        Object.keys(participantClasses).forEach(key => {
+            if (!currentSet.has(key)) delete participantClasses[key];
+        });
+
+        const statusBadge = document.getElementById('rosterStatusBadge');
+        if (statusBadge) {
+            if (names.length >= 2) {
+                statusBadge.className = 'px-2 py-0.5 rounded text-[10px] bg-emerald-950 text-emerald-400 border border-emerald-800/60';
+                statusBadge.innerText = '可開始決鬥';
+            } else {
+                statusBadge.className = 'px-2 py-0.5 rounded text-[10px] bg-red-950 text-red-400 border border-red-800/60';
+                statusBadge.innerText = '至少需 2 人';
+            }
+        }
+    }
+
+    function addSingleName() { 
+        const input = document.getElementById('singleNameInput'); 
+        const name = input.value.trim(); 
+        if(!name) return; 
+        const names = parseNames(); 
+        names.push(name); 
+        document.getElementById('namesInput').value = names.join('\n'); 
+        input.value = ''; 
+        updateParticipantPreview(); 
+        if(!document.getElementById('tabContentRoster').classList.contains('hidden')){
+            renderRosterCards();
+        }
+    }
+
+    function removeTag(nameToRemove) { 
+        const names = parseNames().filter(n => n !== nameToRemove); 
+        delete participantClasses[nameToRemove];
+        document.getElementById('namesInput').value = names.join('\n'); 
+        updateParticipantPreview(); 
+        renderRosterCards();
+    }
+
+    function loadPreset(key) { 
+        if (PRESETS[key]) { 
+            document.getElementById('namesInput').value = PRESETS[key].join('\n'); 
+            participantClasses = {};
+            updateParticipantPreview(); 
+            if(!document.getElementById('tabContentRoster').classList.contains('hidden')){
+                renderRosterCards();
+            }
+        } 
+    }
+
+    function clearList() { 
+        document.getElementById('namesInput').value = ''; 
+        participantClasses = {};
+        updateParticipantPreview(); 
+        renderRosterCards();
+    }
+
+    function removeDuplicates() { 
+        const names = Array.from(new Set(parseNames())); 
+        document.getElementById('namesInput').value = names.join('\n'); 
+        updateParticipantPreview(); 
+        renderRosterCards();
+    }
+
+    function shuffleList() {
+        const names = parseNames();
+        for (let i = names.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [names[i], names[j]] = [names[j], names[i]];
+        }
+        document.getElementById('namesInput').value = names.join('\n');
+        renderRosterCards();
+    }
+
+    function sortListAZ() {
+        const names = parseNames();
+        names.sort((a, b) => a.localeCompare(b, 'zh-TW'));
+        document.getElementById('namesInput').value = names.join('\n');
+        renderRosterCards();
+    }
+
+    function handleDragOver(e) { e.preventDefault(); document.getElementById('dropzone').classList.add('dropzone-active'); }
+    function handleDragLeave(e) { e.preventDefault(); document.getElementById('dropzone').classList.remove('dropzone-active'); }
+    function handleFileDrop(e) {
+        e.preventDefault();
+        document.getElementById('dropzone').classList.remove('dropzone-active');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+            readFileContent(e.dataTransfer.files[0]);
+        }
+    }
+    function importFromFile() { document.getElementById('fileInput').click(); }
+    function handleFileImport(e) { if(e.target.files[0]) readFileContent(e.target.files[0]); e.target.value = ''; }
+    function readFileContent(file) {
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+            document.getElementById('namesInput').value = evt.target.result;
+            updateParticipantPreview();
+            renderRosterCards();
+        };
+        reader.readAsText(file);
+    }
+
+    function assignClassToParticipant(name, classId) {
+        const targetCls = MERCENARY_CLASSES.find(c => c.id === classId);
+        if (targetCls) {
+            participantClasses[name] = targetCls;
+            renderRosterCards();
+        }
+    }
+
+    function randomizeAllClasses() {
+        const names = parseNames();
+        names.forEach(name => {
+            participantClasses[name] = MERCENARY_CLASSES[Math.floor(Math.random() * MERCENARY_CLASSES.length)];
+        });
+        renderRosterCards();
+    }
+
+    function renderRosterCards() {
+        const names = parseNames();
+        const search = (document.getElementById('rosterSearchInput')?.value || '').toLowerCase().trim();
+        const grid = document.getElementById('rosterCardsGrid');
+        if (!grid) return;
+
+        document.getElementById('rosterTotalCount').innerText = names.length;
+
+        if (names.length === 0) {
+            grid.innerHTML = '<div class="col-span-full text-center py-8 text-stone-500 text-xs italic">尚無參賽名單，請先在「快速輸入」標籤頁新增人員。</div>';
+            return;
+        }
+
+        const filtered = names.filter((name, idx) => {
+            const assigned = participantClasses[name] || MERCENARY_CLASSES[idx % MERCENARY_CLASSES.length];
+            return name.toLowerCase().includes(search) || assigned.name.includes(search);
+        });
+
+        if (filtered.length === 0) {
+            grid.innerHTML = '<div class="col-span-full text-center py-8 text-stone-500 text-xs italic">未找到符合搜尋條件的勇者。</div>';
+            return;
+        }
+
+        grid.innerHTML = filtered.map((name, idx) => {
+            const originalIdx = names.indexOf(name);
+            const assignedClass = participantClasses[name] || MERCENARY_CLASSES[originalIdx % MERCENARY_CLASSES.length];
+            const hexColor = '#' + assignedClass.colorHex.toString(16).padStart(6, '0');
+
+            return `
+            <div class="bg-stone-950 border border-stone-800 hover:border-amber-700/60 p-2.5 rounded-xl flex items-center justify-between gap-2 transition group">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-8 h-8 rounded-lg flex items-center justify-center text-sm shrink-0 border" style="background-color: ${hexColor}22; border-color: ${hexColor}66;">
+                        ${assignedClass.icon}
+                    </div>
+                    <div class="min-w-0">
+                        <div class="text-xs font-bold text-stone-100 truncate">${name.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m]))}</div>
+                        <div class="text-[10px] text-stone-400 flex items-center gap-1 mt-0.5">
+                            <span class="px-1.5 py-0.2 rounded border" style="color: ${hexColor}; border-color: ${hexColor}44; background: ${hexColor}11;">
+                                ${assignedClass.name}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                    <select onchange="assignClassToParticipant('${name.replace(/'/g, "\\'")}', this.value)" class="bg-stone-900 border border-stone-800 text-[10px] text-stone-300 rounded px-1.5 py-1 focus:outline-none focus:border-amber-600">
+                        ${MERCENARY_CLASSES.map(c => `<option value="${c.id}" ${c.id === assignedClass.id ? 'selected' : ''}>${c.icon} ${c.name}</option>`).join('')}
+                    </select>
+                    <button onclick="removeTag('${name.replace(/'/g, "\\'")}')" class="p-1 text-stone-600 hover:text-red-400 transition text-xs" title="移除此人">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    function openRulesModal() {
+        const modal = document.getElementById('codexModal');
+        const codexList = document.getElementById('codexList');
+        if (!modal || !codexList) return;
+
+        codexList.innerHTML = MERCENARY_CLASSES.map(cls => {
+            const hexColor = '#' + cls.colorHex.toString(16).padStart(6, '0');
+            return `
+            <div class="bg-stone-950 p-3 rounded-xl border border-stone-800 space-y-1.5">
+                <div class="flex items-center justify-between">
+                    <span class="font-bold text-stone-200 text-xs flex items-center gap-1.5">
+                        <span class="text-base">${cls.icon}</span> ${cls.name}
+                    </span>
+                    <span class="text-[10px] px-2 py-0.5 rounded border flex gap-2" style="color:${hexColor}; border-color:${hexColor}44; background:${hexColor}11;">
+                        <span>HP ${cls.hp}</span>
+                        <span>移速 ${cls.speed}</span>
+                        <span class="text-blue-300">閃避 ${Math.round(cls.dodgeRate * 100)}%</span>
+                    </span>
+                </div>
+                <div class="grid grid-cols-2 gap-1 text-[11px] text-stone-400">
+                    ${cls.skills.map(s => `
+                        <div class="bg-stone-900/80 p-1.5 rounded border border-stone-800/80">
+                            <div class="font-bold text-amber-300/90">${s.name}</div>
+                            <div class="text-[9px] text-stone-500">傷害:${s.dmg} | 射程:${s.range}</div>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>`;
+        }).join('');
+
+        modal.classList.remove('opacity-0', 'pointer-events-none');
+    }
+
+    function closeCodexModal() {
+        const modal = document.getElementById('codexModal');
+        if (modal) modal.classList.add('opacity-0', 'pointer-events-none');
+    }
+
+    let gameSpeed = 1;
+    function setSpeed(spd, label, btn) {
+        gameSpeed = spd;
+        document.getElementById('speedLabel').innerText = label;
+        document.querySelectorAll('.speed-btn').forEach(b => b.className = 'speed-btn bg-stone-800 border border-stone-700 text-stone-300 py-2 text-xs rounded-xl font-bold transition');
+        btn.className = 'speed-btn active bg-amber-900/80 border border-amber-500 text-amber-200 py-2 text-xs rounded-xl font-bold transition';
+    }
+
+    let audioCtx;
+    let isSoundEnabled = true;
+    function toggleSound() {
+        isSoundEnabled = !isSoundEnabled;
+        const icon = document.getElementById('soundIcon');
+        const text = document.getElementById('soundStatusText');
+        if (isSoundEnabled) { 
+            icon.className = 'fa-solid fa-volume-high text-amber-500'; 
+            text.innerText = '音效開啟'; 
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); 
+        } else { 
+            icon.className = 'fa-solid fa-volume-xmark text-stone-500'; 
+            text.innerText = '音效關閉'; 
+        }
+    }
+
+    function initAudio() { 
+        if (!audioCtx) { 
+            try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){}
+        } 
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); 
+    }
+
+    function playSound(type) {
+        if (!isSoundEnabled || !audioCtx || (gameSpeed >= 4 && Math.random() > 0.4)) return;
+        try {
+            const t = audioCtx.currentTime; const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            if (type === 'slash') { osc.type = 'sawtooth'; osc.frequency.setValueAtTime(320, t); osc.frequency.exponentialRampToValueAtTime(70, t + 0.12); gain.gain.setValueAtTime(0.2, t); gain.gain.exponentialRampToValueAtTime(0.01, t + 0.12); osc.start(t); osc.stop(t + 0.12); } 
+            else if (type === 'fire') { osc.type = 'square'; osc.frequency.setValueAtTime(180, t); osc.frequency.exponentialRampToValueAtTime(30, t + 0.3); gain.gain.setValueAtTime(0.25, t); gain.gain.exponentialRampToValueAtTime(0.01, t + 0.3); osc.start(t); osc.stop(t + 0.3); } 
+            else if (type === 'ice') { osc.type = 'sine'; osc.frequency.setValueAtTime(750, t); osc.frequency.exponentialRampToValueAtTime(1300, t + 0.2); gain.gain.setValueAtTime(0.18, t); gain.gain.exponentialRampToValueAtTime(0.01, t + 0.2); osc.start(t); osc.stop(t + 0.2); } 
+            else if (type === 'thunder') { osc.type = 'sawtooth'; osc.frequency.setValueAtTime(140, t); osc.frequency.exponentialRampToValueAtTime(10, t + 0.45); gain.gain.setValueAtTime(0.3, t); gain.gain.exponentialRampToValueAtTime(0.01, t + 0.45); osc.start(t); osc.stop(t + 0.45); } 
+            else if (type === 'death') { osc.type = 'triangle'; osc.frequency.setValueAtTime(160, t); osc.frequency.exponentialRampToValueAtTime(20, t + 0.5); gain.gain.setValueAtTime(0.3, t); gain.gain.exponentialRampToValueAtTime(0.01, t + 0.5); osc.start(t); osc.stop(t + 0.5); } 
+            else if (type === 'dodge') { osc.type = 'sine'; osc.frequency.setValueAtTime(300, t); osc.frequency.exponentialRampToValueAtTime(800, t + 0.1); gain.gain.setValueAtTime(0.1, t); gain.gain.exponentialRampToValueAtTime(0.01, t + 0.1); osc.start(t); osc.stop(t + 0.1); }
+            else if (type === 'win') { osc.type = 'square'; osc.frequency.setValueAtTime(440, t); osc.frequency.setValueAtTime(660, t + 0.25); gain.gain.setValueAtTime(0.3, t); gain.gain.linearRampToValueAtTime(0, t + 1.2); osc.start(t); osc.stop(t + 1.2); }
+        } catch(e) {}
+    }
+
+    let isCameraOrbit = true;
+    let cameraAngle = 0;
+
+    function toggleCameraOrbit() {
+        isCameraOrbit = !isCameraOrbit;
+        const btn = document.getElementById('camOrbitBtn');
+        if (btn) {
+            btn.innerText = isCameraOrbit ? '🎥 環繞運鏡: 開啟' : '🎥 環繞運鏡: 關閉';
+            btn.className = isCameraOrbit 
+                ? 'py-2 bg-amber-950/80 border border-amber-600 text-amber-200 text-xs rounded-xl transition font-bold'
+                : 'py-2 bg-stone-800 border border-stone-700 text-stone-400 text-xs rounded-xl transition';
+        }
+    }
+
+    function resetCameraView() {
+        isCameraOrbit = false;
+        cameraAngle = 0;
+        if (camera) {
+            camera.position.set(0, 26, 22);
+            camera.lookAt(0, 0, 0);
+        }
+        const btn = document.getElementById('camOrbitBtn');
+        if (btn) {
+            btn.innerText = '🎥 環繞運鏡: 關閉';
+            btn.className = 'py-2 bg-stone-800 border border-stone-700 text-stone-400 text-xs rounded-xl transition';
+        }
+    }
+
+    let scene, camera, renderer, mercenaries = [], particles = [], dynamicLights = [];
+    let isBattleActive = false, battleStartTime = 0, cameraShakeIntensity = 0;
+
+    function initThreeScene() {
+        const container = document.getElementById('webgl-container');
+        if (!container || renderer) return; 
+
+        let width = container.clientWidth || window.innerWidth || 800;
+        let height = container.clientHeight || window.innerHeight || 600;
+
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0a0908);
+        scene.fog = new THREE.FogExp2(0x0a0908, 0.02);
+
+        camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 1000);
+        camera.position.set(0, 26, 22);
+        camera.lookAt(0, 0, 0);
+
+        try {
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'default' });
+        } catch(e) {
+            renderer = new THREE.WebGLRenderer({ antialias: false });
+        }
+
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(width, height, false);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        
+        container.innerHTML = '';
+        container.appendChild(renderer.domElement);
+
+        const updateSize = () => {
+            if (!container || !renderer || !camera) return;
+            const w = container.clientWidth || window.innerWidth || 800;
+            const h = container.clientHeight || window.innerHeight || 600;
+            if (w > 0 && h > 0) {
+                camera.aspect = w / h;
+                camera.updateProjectionMatrix();
+                renderer.setSize(w, h, false);
+            }
+        };
+
+        if (window.ResizeObserver) {
+            const ro = new ResizeObserver(updateSize);
+            ro.observe(container);
+        }
+        window.addEventListener('resize', updateSize);
+
+        scene.add(new THREE.AmbientLight(0xffedd5, 0.7));
+        const dirLight = new THREE.DirectionalLight(0xf59e0b, 1.4);
+        dirLight.position.set(15, 28, 15);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        scene.add(dirLight);
+
+        const groundGeo = new THREE.CylinderGeometry(15, 16, 1.5, 32);
+        const groundMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.7, metalness: 0.2 });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.position.y = -0.75;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        const ringGeo = new THREE.RingGeometry(14.8, 15.2, 64);
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0xb45309, side: THREE.DoubleSide });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = 0.02;
+        scene.add(ring);
+
+        spawnIdleUnits();
+    }
+
+    function createMercenaryMesh(cls) {
+        const group = new THREE.Group();
+
+        const bodyGeo = new THREE.CylinderGeometry(0.35, 0.25, 1.4, 12);
+        const bodyMat = new THREE.MeshStandardMaterial({ color: cls.colorHex, roughness: 0.4, metalness: 0.5 });
+        const body = new THREE.Mesh(bodyGeo, bodyMat);
+        body.position.y = 0.7;
+        body.castShadow = true;
+        group.add(body);
+
+        const headGeo = new THREE.SphereGeometry(0.3, 12, 12);
+        const headMat = new THREE.MeshStandardMaterial({ color: 0xffdbac, roughness: 0.6 });
+        const head = new THREE.Mesh(headGeo, headMat);
+        head.position.y = 1.65;
+        head.castShadow = true;
+        group.add(head);
+
+        const weaponGeo = new THREE.BoxGeometry(0.12, 0.9, 0.12);
+        const weaponMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.8, roughness: 0.2 });
+        const weapon = new THREE.Mesh(weaponGeo, weaponMat);
+        weapon.position.set(0.45, 0.9, 0.2);
+        weapon.rotation.z = -Math.PI / 6;
+        group.add(weapon);
+
+        const barCanvas = document.createElement('canvas');
+        barCanvas.width = 128;
+        barCanvas.height = 32;
+        const barCtx = barCanvas.getContext('2d');
+
+        const barTex = new THREE.CanvasTexture(barCanvas);
+        const spriteMat = new THREE.SpriteMaterial({ map: barTex, transparent: true });
+        const sprite = new THREE.Sprite(spriteMat);
+        sprite.position.set(0, 2.3, 0);
+        sprite.scale.set(2, 0.5, 1);
+        group.add(sprite);
+
+        return { group, barCanvas, barCtx, barTex };
+    }
+
+    function updateHealthBar(unit) {
+        if (!unit || !unit.barCtx) return;
+        const ctx = unit.barCtx;
+        const pct = Math.max(0, unit.hp / unit.maxHp);
+        
+        ctx.clearRect(0, 0, 128, 32);
+        ctx.fillStyle = 'rgba(12, 10, 9, 0.85)';
+        ctx.fillRect(4, 4, 120, 24);
+        ctx.strokeStyle = '#78716c';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(4, 4, 120, 24);
+
+        ctx.fillStyle = pct > 0.3 ? '#22c55e' : '#ef4444';
+        ctx.fillRect(6, 6, Math.floor(116 * pct), 20);
+
+        unit.barTex.needsUpdate = true;
+    }
+
+    function disposeThreeObject(obj) {
+        if (!obj) return;
+        obj.traverse(child => {
+            if (child.geometry) child.geometry.dispose();
+            if (child.material) {
+                if (Array.isArray(child.material)) {
+                    child.material.forEach(m => m.dispose());
+                } else {
+                    child.material.dispose();
+                }
+            }
+        });
+        if (obj.parent) obj.parent.remove(obj);
+    }
+
+    function spawnIdleUnits() {
+        const names = parseNames();
+        const displayNames = names.length > 0 ? names.slice(0, 12) : PRESETS.legend12;
+        displayNames.forEach((name, idx) => {
+            const cls = participantClasses[name] || MERCENARY_CLASSES[idx % MERCENARY_CLASSES.length];
+            const angle = (idx / displayNames.length) * Math.PI * 2;
+            const radius = 9;
+            const model = createMercenaryMesh(cls);
+            model.group.position.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+            model.group.lookAt(0, 0, 0);
+            scene.add(model.group);
+
+            const unit = {
+                id: idx,
+                name: name,
+                class: cls,
+                hp: cls.hp,
+                maxHp: cls.hp,
+                kills: 0,
+                isAlive: true,
+                meshGroup: model.group,
+                barCanvas: model.barCanvas,
+                barCtx: model.barCtx,
+                barTex: model.barTex,
+                skillCDs: [0, 0, 0, 0],
+                strafeDir: Math.random() > 0.5 ? 1 : -1,
+                target: null,          // Tactical AI: Current Target
+                retargetTimer: 0,      // Tactical AI: Time until next evaluation
+                lastAttacker: null     // Tactical AI: Vengeance Target
+            };
+            updateHealthBar(unit);
+            mercenaries.push(unit);
+        });
+    }
+
+    function startArenaBattle() {
+        initAudio();
+        if (!scene) initThreeScene();
+
+        const names = parseNames();
+        if (names.length < 2) {
+            logMessage(`⚠️ 參賽名單人數不足！請至少輸入 2 位成員進行決鬥抽獎。`);
+            return;
+        }
+
+        if (window.innerWidth < 1024) {
+            toggleMobileDrawer(false);
+        }
+
+        mercenaries.forEach(m => disposeThreeObject(m.meshGroup));
+        mercenaries = [];
+        particles.forEach(p => disposeThreeObject(p.mesh));
+        particles = [];
+        dynamicLights.forEach(l => scene.remove(l.light));
+        dynamicLights = [];
+
+        const totalParticipants = names.length;
+
+        names.forEach((name, idx) => {
+            const assignedClass = participantClasses[name] || MERCENARY_CLASSES[Math.floor(Math.random() * MERCENARY_CLASSES.length)];
+            
+            const angle = (idx / totalParticipants) * Math.PI * 2 + (Math.random() * 0.15 - 0.075);
+            const radius = 11.5 + Math.random() * 1.5;
+
+            const model = createMercenaryMesh(assignedClass);
+            model.group.position.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+            model.group.lookAt(0, 0, 0);
+            scene.add(model.group);
+
+            const unit = {
+                id: idx,
+                name: name,
+                class: assignedClass,
+                hp: assignedClass.hp,
+                maxHp: assignedClass.hp,
+                kills: 0,
+                isAlive: true,
+                meshGroup: model.group,
+                barCanvas: model.barCanvas,
+                barCtx: model.barCtx,
+                barTex: model.barTex,
+                gcdTimer: 15 + Math.random() * 10,
+                skillCDs: [
+                    10 + Math.random() * 15,
+                    35 + Math.random() * 20,
+                    70 + Math.random() * 30,
+                    140 + Math.random() * 40
+                ],
+                strafeDir: Math.random() > 0.5 ? 1 : -1,
+                target: null,
+                retargetTimer: Math.random() * 2, // Stagger initial targeting
+                lastAttacker: null
+            };
+            updateHealthBar(unit);
+            mercenaries.push(unit);
+        });
+
+        isBattleActive = true;
+        battleStartTime = Date.now();
+        document.getElementById('canvasIdleOverlay').classList.add('opacity-0', 'pointer-events-none');
+        document.getElementById('arenaStatusText').innerText = '決鬥進行中...';
+        document.getElementById('battleLog').innerHTML = '';
+        logMessage(`⚔️ 傭兵決鬥開啟！共 ${names.length} 位勇者降臨戰場！`);
+        updateBattleStats();
+    }
+
+    function spawn3DDamageText(pos, textVal, isCrit, isTextNode = false) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 128; canvas.height = 64;
+        const ctx = canvas.getContext('2d');
+        
+        ctx.fillStyle = isTextNode ? '#38bdf8' : (isCrit ? '#f59e0b' : '#ffffff');
+        ctx.font = isTextNode ? 'bold 30px sans-serif' : 'bold 36px sans-serif';
+        ctx.shadowColor = '#000000';
+        ctx.shadowBlur = 6;
+        
+        const finalStr = (isCrit && !isTextNode ? '💥 ' : '') + textVal;
+        ctx.fillText(finalStr, 10, 45);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        const spriteMat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+        const sprite = new THREE.Sprite(spriteMat);
+        sprite.position.copy(pos).add(new THREE.Vector3((Math.random()-0.5)*0.5, 2.0, (Math.random()-0.5)*0.5));
+        sprite.scale.set(2, 1, 1);
+        scene.add(sprite);
+
+        particles.push({
+            mesh: sprite,
+            life: isTextNode ? 1.0 : 0.8,
+            update: (dt) => { sprite.position.y += dt * (isTextNode ? 2.5 : 1.5); }
+        });
+    }
+
+    function castSkillVFX(caster, target, skill) {
+        const cPos = caster.meshGroup.position;
+        const tPos = target.meshGroup.position;
+
+        if (skill.vfx === 'projectile' || skill.vfx === 'dash') {
+            const projGeo = new THREE.SphereGeometry(0.3, 8, 8);
+            const projMat = new THREE.MeshBasicMaterial({ color: caster.class.colorHex });
+            const proj = new THREE.Mesh(projGeo, projMat);
+            proj.position.copy(cPos).add(new THREE.Vector3(0, 1, 0));
+            scene.add(proj);
+
+            const startPos = proj.position.clone();
+            let progress = 0;
+            particles.push({
+                mesh: proj,
+                life: 0.4,
+                update: (dt) => {
+                    progress += dt * 3.5;
+                    proj.position.lerpVectors(startPos, tPos, Math.min(1, progress));
+                }
+            });
+        } else if (skill.vfx === 'sky_strike' || skill.vfx === 'explosion') {
+            const beamGeo = new THREE.CylinderGeometry(0.8, 0.8, 12, 16);
+            const beamMat = new THREE.MeshBasicMaterial({ color: caster.class.colorHex, transparent: true, opacity: 0.8 });
+            const beam = new THREE.Mesh(beamGeo, beamMat);
+            beam.position.copy(tPos).add(new THREE.Vector3(0, 6, 0));
+            scene.add(beam);
+
+            particles.push({
+                mesh: beam,
+                life: 0.5,
+                update: (dt) => { beamMat.opacity -= dt * 1.6; }
+            });
+            cameraShakeIntensity = 0.4;
+        } else if (skill.vfx === 'slash' || skill.vfx === 'cross') {
+            const slashGeo = new THREE.RingGeometry(0.8, 1.5, 16, 1, 0, Math.PI * 0.8);
+            const slashMat = new THREE.MeshBasicMaterial({ color: caster.class.colorHex, side: THREE.DoubleSide });
+            const slash = new THREE.Mesh(slashGeo, slashMat);
+            slash.rotation.x = Math.PI / 2;
+            slash.position.copy(tPos).add(new THREE.Vector3(0, 0.5, 0));
+            scene.add(slash);
+
+            particles.push({
+                mesh: slash,
+                life: 0.25,
+                update: (dt) => { slash.scale.addScalar(dt * 3); }
+            });
+        }
+    }
+
+    function logMessage(msg) {
+        const log = document.getElementById('battleLog');
+        if (!log) return;
+        const div = document.createElement('div');
+        div.className = 'text-stone-300 border-b border-stone-800/40 pb-1 leading-relaxed';
+        div.innerHTML = msg;
+        log.insertBefore(div, log.firstChild);
+
+        while (log.children.length > 60) {
+            log.removeChild(log.lastChild);
+        }
+    }
+
+    function updateBattleStats() {
+        const alive = mercenaries.filter(m => m.isAlive).length;
+        const dead = mercenaries.length - alive;
+        document.getElementById('aliveCount').innerText = alive;
+        document.getElementById('deadCount').innerText = dead;
+    }
+
+    function update3DCombat(dt) {
+        const aliveUnits = mercenaries.filter(m => m.isAlive);
+
+        if (aliveUnits.length <= 1) {
+            isBattleActive = false;
+            document.getElementById('arenaStatusText').innerText = '決鬥結束！';
+            if (aliveUnits.length === 1) {
+                const winner = aliveUnits[0];
+                playSound('win');
+                setTimeout(() => showWinnerModal(winner), 800);
+            } else if (aliveUnits.length === 0) {
+                 logMessage(`💀 雙方同歸於盡，無人生還！`);
+            }
+            return;
+        }
+
+        const MIN_SEPARATION = 1.4;
+        for (let i = 0; i < aliveUnits.length; i++) {
+            for (let j = i + 1; j < aliveUnits.length; j++) {
+                const u1 = aliveUnits[i];
+                const u2 = aliveUnits[j];
+                const diff = new THREE.Vector3().subVectors(u1.meshGroup.position, u2.meshGroup.position);
+                diff.y = 0;
+                const dist = diff.length();
+                if (dist < MIN_SEPARATION && dist > 0.0001) {
+                    const overlap = (MIN_SEPARATION - dist) * 0.5;
+                    const pushDir = diff.normalize();
+                    u1.meshGroup.position.addScaledVector(pushDir, overlap);
+                    u2.meshGroup.position.addScaledVector(pushDir, -overlap);
+
+                    if (u1.meshGroup.position.length() > 14) u1.meshGroup.position.setLength(14);
+                    if (u2.meshGroup.position.length() > 14) u2.meshGroup.position.setLength(14);
+                }
+            }
+        }
+
+        aliveUnits.forEach(unit => {
+            if (!unit.isAlive) return;
+
+            unit.skillCDs = unit.skillCDs.map(cd => Math.max(0, cd - dt * 20));
+            if (unit.gcdTimer > 0) {
+                unit.gcdTimer -= dt * 20;
+            }
+            if (unit.retargetTimer > 0) {
+                unit.retargetTimer -= dt;
+            }
+
+            // Re-evaluate target if we don't have one, target is dead, or timer is up
+            if (!unit.target || !unit.target.isAlive || unit.retargetTimer <= 0) {
+                unit.retargetTimer = 2.0 + Math.random() * 1.5; // Stick to target for 2~3.5 secs
+                let bestTarget = null;
+                let bestScore = -Infinity;
+
+                aliveUnits.forEach(other => {
+                    if (other.id === unit.id || !other.isAlive) return;
+                    
+                    const dist = unit.meshGroup.position.distanceTo(other.meshGroup.position);
+                    let score = 0;
+
+                    // AI Profiling
+                    if (unit.class.role === 'assassin') {
+                        // Assassins target lowest absolute HP, minus distance penalty to avoid long walks
+                        score = -other.hp - (dist * 15);
+                    } else if (unit.class.role === 'ranged') {
+                        // Ranged/Mages target squishies (low max HP)
+                        score = -other.maxHp - (dist * 10);
+                    } else {
+                        // Melee/Tanks just hit the closest enemy
+                        score = -dist * 20;
+                    }
+
+                    // Vengeance / Aggro mechanic: Bonus score if this person attacked me recently
+                    if (unit.lastAttacker && unit.lastAttacker.id === other.id) {
+                        score += 300; // High chance to turn around and hit back
+                    }
+
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestTarget = other;
+                    }
+                });
+                
+                if (bestTarget && unit.target !== bestTarget) {
+                    unit.target = bestTarget;
+                }
+            }
+
+            const nearest = unit.target;
+            if (!nearest || !nearest.isAlive) return;
+            const minDist = unit.meshGroup.position.distanceTo(nearest.meshGroup.position);
+
+            unit.meshGroup.lookAt(nearest.meshGroup.position.x, 0, nearest.meshGroup.position.z);
+
+            let casted = false;
+
+            if (unit.gcdTimer <= 0) {
+                for (let sIdx = 3; sIdx >= 0; sIdx--) {
+                    const sk = unit.class.skills[sIdx];
+                    if (unit.skillCDs[sIdx] <= 0 && minDist <= sk.range) {
+                        unit.skillCDs[sIdx] = sk.cd;
+                        unit.gcdTimer = 16; 
+                        casted = true;
+
+                        castSkillVFX(unit, nearest, sk);
+                        
+                        // DODGE MECHANIC
+                        const isDodge = Math.random() < nearest.class.dodgeRate;
+                        if (isDodge) {
+                            playSound('dodge');
+                            spawn3DDamageText(nearest.meshGroup.position, "迴避!", false, true);
+                            logMessage(`💨 <span class="text-blue-300">${nearest.name} 靈活地閃避了 ${unit.name} 的【${sk.name}】！</span>`);
+                            
+                            // Visual dodge dash
+                            const dirToTarget = new THREE.Vector3().subVectors(nearest.meshGroup.position, unit.meshGroup.position).normalize();
+                            const strafeDir = new THREE.Vector3().crossVectors(dirToTarget, new THREE.Vector3(0, 1, 0));
+                            if (Math.random() > 0.5) strafeDir.negate();
+                            
+                            const startPos = nearest.meshGroup.position.clone();
+                            const endPos = nearest.meshGroup.position.clone().add(strafeDir.multiplyScalar(2.5));
+                            if (endPos.length() > 14) endPos.setLength(14);
+                            
+                            let progress = 0;
+                            particles.push({
+                                mesh: new THREE.Object3D(),
+                                life: 0.25,
+                                update: (pdt) => {
+                                    progress += pdt * 4;
+                                    nearest.meshGroup.position.lerpVectors(startPos, endPos, Math.min(1, progress));
+                                    nearest.meshGroup.lookAt(unit.meshGroup.position.x, 0, unit.meshGroup.position.z);
+                                }
+                            });
+                        } else {
+                            // Hit Logic
+                            const isCrit = Math.random() < 0.18;
+                            const dmg = sk.dmg * (isCrit ? 1.35 : 1.0);
+                            nearest.hp -= dmg;
+                            
+                            // Aggro System: Register attacker
+                            nearest.lastAttacker = unit;
+
+                            playSound(sIdx === 3 ? 'thunder' : (sIdx === 2 ? 'fire' : 'slash'));
+                            spawn3DDamageText(nearest.meshGroup.position, Math.round(dmg).toString(), isCrit, false);
+                            logMessage(`${unit.class.icon} ${unit.name} 施展【${sk.name}】造成 ${Math.round(dmg)} 傷害！`);
+
+                            if (nearest.hp <= 0 && nearest.isAlive) {
+                                nearest.isAlive = false;
+                                unit.kills++;
+                                playSound('death');
+                                disposeThreeObject(nearest.meshGroup);
+                                logMessage(`💀 ${nearest.name} 被 ${unit.name} 擊敗！`);
+                                updateBattleStats();
+                            } else if (nearest.isAlive) {
+                                updateHealthBar(nearest);
+                            }
+                        }
+                        break; 
+                    }
+                }
+            }
+
+            if (!casted && unit.isAlive && nearest && nearest.isAlive) {
+                const STOPPING_DIST = 1.3;
+                if (minDist > STOPPING_DIST) {
+                    // Normal chase moving forward
+                    const dir = new THREE.Vector3().subVectors(nearest.meshGroup.position, unit.meshGroup.position).normalize();
+                    unit.meshGroup.position.add(dir.multiplyScalar(unit.class.speed * dt));
+                } else if (unit.gcdTimer > 0) {
+                    // FOOTWORK / STRAFING: Orbit around opponent waiting for GCD
+                    if (Math.random() < 0.02) unit.strafeDir *= -1; // Sometimes change direction
+                    
+                    const dirToTarget = new THREE.Vector3().subVectors(nearest.meshGroup.position, unit.meshGroup.position).normalize();
+                    const right = new THREE.Vector3().crossVectors(dirToTarget, new THREE.Vector3(0, 1, 0)).normalize();
+                    
+                    // Move laterally slowly
+                    unit.meshGroup.position.add(right.multiplyScalar(unit.strafeDir * (unit.class.speed * 0.45) * dt));
+                }
+
+                if (unit.meshGroup.position.length() > 14) {
+                    unit.meshGroup.position.setLength(14);
+                }
+            }
+        });
+    }
+
+    function showWinnerModal(winner) {
+        const modal = document.getElementById('winnerModal');
+        if (!modal) return;
+        document.getElementById('winnerName').innerText = winner.name;
+        document.getElementById('winnerClassTitle').innerText = `${winner.class.icon} ${winner.class.name}`;
+        document.getElementById('winnerKills').innerText = winner.kills;
+        document.getElementById('winnerHP').innerText = `${Math.round((winner.hp / winner.maxHp) * 100)}%`;
+        document.getElementById('winnerTime').innerText = `${Math.round((Date.now() - battleStartTime) / 1000)}s`;
+
+        modal.classList.remove('opacity-0', 'pointer-events-none');
+        modal.children[0].classList.remove('scale-90');
+    }
+
+    function closeWinnerModal() {
+        const modal = document.getElementById('winnerModal');
+        if (!modal) return;
+        modal.classList.add('opacity-0', 'pointer-events-none');
+        modal.children[0].classList.add('scale-90');
+    }
+
+    function resetApp() {
+        isBattleActive = false;
+        mercenaries.forEach(m => disposeThreeObject(m.meshGroup));
+        mercenaries = [];
+        particles.forEach(p => disposeThreeObject(p.mesh));
+        particles = [];
+        dynamicLights.forEach(l => scene.remove(l.light));
+        dynamicLights = [];
+        
+        document.getElementById('canvasIdleOverlay').classList.remove('opacity-0', 'pointer-events-none');
+        document.getElementById('arenaStatusText').innerText = '等待召喚...';
+        document.getElementById('battleLog').innerHTML = '<div class="text-stone-600 italic">戰鬥紀錄將於亂鬥開啟後實時播報...</div>';
+        spawnIdleUnits();
+        updateBattleStats();
+    }
+
+    let lastTime = performance.now();
+    function animate() {
+        requestAnimationFrame(animate);
+        const now = performance.now();
+        const delta = Math.min((now - lastTime) / 1000, 0.1);
+        lastTime = now;
+
+        try {
+            if (isBattleActive) {
+                update3DCombat(delta * gameSpeed);
+            }
+
+            if (cameraShakeIntensity > 0 && camera) {
+                camera.position.x = (Math.random() - 0.5) * cameraShakeIntensity;
+                camera.position.z = 22 + (Math.random() - 0.5) * cameraShakeIntensity;
+                cameraShakeIntensity = Math.max(0, cameraShakeIntensity - delta * 3.0);
+            } else if (camera) {
+                camera.position.set(0, 26, 22);
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.life -= delta * gameSpeed;
+                if (p.update) p.update(delta * gameSpeed);
+                if (p.life <= 0) {
+                    disposeThreeObject(p.mesh);
+                    particles.splice(i, 1);
+                }
+            }
+
+            if (renderer && scene && camera) {
+                renderer.render(scene, camera);
+            }
+        } catch(e) {
+            console.error("Render loop error:", e);
+        }
+    }
+
+    function initApp() {
+        initThreeScene();
+        loadPreset('legend12');
+        updateParticipantPreview();
+        animate();
+    }
+
+    if (document.readyState === 'complete' || document.readyState === 'interactive') {
+        setTimeout(initApp, 50);
+    } else {
+        window.addEventListener('DOMContentLoaded', initApp);
+    }
+</script>
+</body>
+</html>
