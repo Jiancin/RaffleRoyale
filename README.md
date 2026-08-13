@@ -1,5 +1,7 @@
 # ⚔️ Fate Arena: 3D Battle Raffle (命運決鬥場)
 
+👉 **[線上立即體驗 (Live Demo)](https://jiancin.github.io/RaffleRoyale/)**
+
 一個結合中世紀奇幻風格與 3D 自動戰鬥 AI 的遊戲化抽獎系統。輸入參賽者名單，讓他們化身為 12 種傳奇職業，在 3D 競技場中決一死戰，最後存活的勇者即為中獎者！
 
 ## ✨ 核心特色 (Features)
